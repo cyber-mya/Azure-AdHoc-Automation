@@ -1,0 +1,52 @@
+---
+# Play 1: Install and start Nginx
+- name: Prepare web servers
+  hosts: web
+  become: yes
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+
+    - name: Install nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Ensure nginx is running and enabled
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+# Play 2: Deploy static content
+- name: Deploy index.html to web root
+  hosts: web
+  become: yes
+  tasks:
+    - name: Copy index.html from controller to web servers
+      copy:
+        src: files/index.html
+        dest: /var/www/html/index.html
+        owner: www-data
+        group: www-data
+        mode: '0644'
+
+    - name: Verify nginx service is running
+      service:
+        name: nginx
+        state: started
+
+# Play 3: Verify from controller
+- name: Verify deployed site from controller
+  hosts: web
+  tasks:
+    - name: Check HTTP response
+      uri:
+        url: http://{{ ansible_host }}
+        return_content: yes
+      register: web_response
+
+    - name: Show a short content snippet
+      debug:
+        msg: "{{ web_response.content | truncate(100) }}"
